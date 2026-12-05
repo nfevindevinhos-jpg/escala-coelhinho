@@ -131,6 +131,22 @@ textarea{width:100%;height:150px;font:13px/1.4 ui-monospace,monospace;border:1px
  </div>
 </section>
 
+<style>
+.sum{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.sum th,.sum td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.sum th{font-size:13px;color:var(--mute);font-weight:600}.sum td.n{text-align:right;white-space:nowrap}
+.sum .bad{color:var(--red);font-weight:600}.sum .ok{color:var(--mute)}
+.sum tfoot td{font-weight:700}
+</style>
+<section class="band">
+ <div class="wrap two">
+  <div><h2>Folgas de domingo</h2><div style="overflow-x:auto;max-height:520px;overflow-y:auto"><table class="sum" id="suns"></table></div>
+   <p class="note">Quem trabalhou os últimos domingos aparece primeiro. Regra do comércio: folgar pelo menos 1 domingo a cada 3 semanas (Lei 10.101/2000). Ao gerar a escala, o sistema tenta dar o domingo para quem está há mais tempo sem.</p></div>
+  <div><h2>Quantas pessoas contratar</h2><div style="overflow-x:auto"><table class="sum" id="hire"></table></div>
+   <p class="note" id="hireNote"></p></div>
+ </div>
+</section>
+
 <section class="band">
  <div class="wrap two">
   <div><h2>Equipe</h2><div style="overflow-x:auto"><table class="ed" id="emps"></table></div><button id="addE" style="margin-top:10px">Adicionar funcionária</button>
@@ -156,6 +172,7 @@ function weeksOf(S){const W=[];let cur=null;for(let d=1;d<=dimOf(S);d++){if(!cur
 const T5x2=new Date(2026,11,16);
 function folgasDia(S,d){return new Date(S.y,S.m,d)<T5x2?1:2}
 function folgasSemana(S,days){return Math.round(days.reduce((t,d)=>t+folgasDia(S,d),0)/7)}
+function sunWorked(S,r,d){let n=0;for(let x=d-7;x>=1;x-=7){if(RES.includes(r[x]))break;n++}return n}
 function baseOf(S,e){return S.stores.some(s=>s.c===e.base)?e.base:S.stores[0].c}
 function peak(S,d){const w=dowOf(S,d);let p=(w===6||w===0)?4:w===5?2:0;if(S.m===11&&[24,25,31].includes(d))p+=20;if(S.m===0&&d===1)p+=20;return p}
 function generate(S,from){
@@ -181,6 +198,7 @@ function generate(S,from){
      if(d-prev-1>6)sc-=300*(d-prev-6);
      if(need===1&&wk.length===7){const nx=open.filter(x=>x>d);if(nx.length>4)sc-=2}
      if(r[d-1]==='F'||r[d+1]==='F')sc+=3;
+     if(dowOf(S,d)===0){const w=sunWorked(S,r,d);sc+=w>=2?18:w===1?3:-4}
      sc+=((d*7+i*3+wi)%5)*.3;
      if(sc>bs){bs=sc;best=d}
     });
@@ -260,6 +278,7 @@ function validate(){
  for(let d=1;d<=D;d++)S.stores.forEach(s=>{if(!(+s.min>0))return;const n=S.emps.filter(e=>(S.grid[e.id]||{})[d]===s.c).length;if(n<+s.min){low[d+'-'+s.c]=1;out.push({d,t:'<b>'+esc(s.c)+'</b> com '+n+' de '+esc(s.min)+' no dia '+p2(d)})}});
  S.emps.forEach(e=>{const r=S.grid[e.id]||{};let run=0,flag=0;for(let d=1;d<=D;d++){run=r[d]&&!RES.includes(r[d])?run+1:0;if(run===7&&!flag){flag=1;out.push({d,t:'<b>'+esc(e.n)+'</b> trabalha 7 dias seguidos até o dia '+p2(d)})}}
   weeksOf(S).forEach(wk=>{if(wk.length<7||wk.some(d=>!r[d]||r[d]==='FE'))return;const f=wk.filter(d=>r[d]==='F').length,q=folgasSemana(S,wk);if(f<q)out.push({d:wk[0],t:'<b>'+esc(e.n)+'</b> com '+f+' de '+q+' folgas na semana de '+p2(wk[0])+' a '+p2(wk[6])})})});
+  S.emps.forEach(e=>{const r=S.grid[e.id]||{};let st=0,fl=0;for(let d=1;d<=D;d++){if(dowOf(S,d)!==0)continue;if(r[d]&&!RES.includes(r[d])){st++;if(st===3&&!fl){fl=1;out.push({d,t:'<b>'+esc(e.n)+'</b> trabalha 3 domingos seguidos (at\u00e9 '+p2(d)+'): precisa folgar um domingo'})}}else st=0}});
  out.sort((a,b)=>a.d-b.d);return{out,low};
 }
 function render(){
@@ -279,7 +298,20 @@ function render(){
  const cur=$('shopSel').value;$('shopSel').innerHTML=S.stores.map(s=>'<option value="'+esc(s.c)+'">'+esc(s.c+' · '+s.n)+'</option>').join('');if(cur&&sm[cur])$('shopSel').value=cur;
  $('emps').innerHTML='<thead><tr><th>Nome</th><th>Loja base</th><th></th></tr></thead><tbody>'+S.emps.map(e=>'<tr data-id="'+e.id+'"><td><input aria-label="Nome" data-k="n" value="'+esc(e.n)+'"></td><td><select aria-label="Loja base" data-k="base">'+S.stores.map(s=>'<option'+(s.c===e.base?' selected':'')+' value="'+esc(s.c)+'">'+esc(s.c)+'</option>').join('')+'</select></td><td><button class="x" aria-label="Remover">&times;</button></td></tr>').join('')+'</tbody>';
  $('shops').innerHTML='<thead><tr><th>Sigla</th><th>Nome</th><th>Cor</th><th>Mín.</th><th>Grupo</th><th></th></tr></thead><tbody>'+S.stores.map((s,i)=>'<tr data-i="'+i+'"><td><input aria-label="Sigla" data-k="c" value="'+esc(s.c)+'" style="min-width:6em"></td><td><input aria-label="Nome" data-k="n" value="'+esc(s.n)+'" style="min-width:7em"></td><td><input type="color" aria-label="Cor" data-k="cor" value="'+esc(s.cor)+'"></td><td><input type="number" min="0" aria-label="Mínimo" data-k="min" value="'+esc(s.min)+'" style="width:4em"></td><td><input aria-label="Grupo" data-k="g" value="'+esc(s.g||'')+'" style="min-width:5em"></td><td><button class="x" aria-label="Remover loja">&times;</button></td></tr>').join('')+'</tbody>';
+ renderExtra(D);
  $('undo').disabled=!hist.length;
+}
+
+function renderExtra(D){
+ const suns=[];for(let d=1;d<=D;d++)if(dowOf(S,d)===0)suns.push(d);
+ const rows=S.emps.map(e=>{const r=S.grid[e.id]||{};const off=suns.filter(d=>RES.includes(r[d]));let seg=0;for(let i=suns.length-1;i>=0;i--){const v=r[suns[i]];if(!v)continue;if(RES.includes(v))break;seg++}return{e,off,seg}}).sort((a,b)=>b.seg-a.seg||a.off.length-b.off.length);
+ $('suns').innerHTML='<thead><tr><th>Nome</th><th>Domingos de folga</th><th>Situação</th></tr></thead><tbody>'+rows.map(x=>{const st=x.seg>=3?'<span class="bad">'+x.seg+' domingos seguidos trabalhando</span>':x.seg===2?'<span class="bad">precisa folgar o próximo domingo</span>':x.off.length?'<span class="ok">em dia</span>':'<span class="ok">ainda sem folga de domingo</span>';return '<tr><td>'+esc(x.e.n)+'</td><td>'+(x.off.length?x.off.map(p2).join(', '):'nenhum')+'</td><td>'+st+'</td></tr>'}).join('')+'</tbody>';
+ const offWeek=folgasDia(S,D);
+ const work=(7-offWeek)/7;let tN=0,tH=0;
+ const lines=S.stores.filter(s=>+s.min>0).map(s=>{const need=Math.ceil(+s.min/work),has=S.emps.filter(e=>e.base===s.c).length;tN+=need;tH+=has;const f=need-has;return '<tr><td>'+esc(s.c)+' · '+esc(s.n)+'</td><td class="n">'+esc(s.min)+'</td><td class="n">'+need+'</td><td class="n">'+has+'</td><td class="n '+(f>0?'bad':'ok')+'">'+(f>0?'faltam '+f:f<0?'sobram '+(-f):'ok')+'</td></tr>'}).join('');
+ const fT=tN-tH;
+ $('hire').innerHTML='<thead><tr><th>Loja</th><th>Mín./dia</th><th>Precisa ter</th><th>Tem (loja base)</th><th>Situação</th></tr></thead><tbody>'+lines+'</tbody><tfoot><tr><td>Total</td><td></td><td class="n">'+tN+'</td><td class="n">'+tH+'</td><td class="n '+(fT>0?'bad':'ok')+'">'+(fT>0?'contratar '+fT:'equipe suficiente')+'</td></tr></tfoot>';
+ $('hireNote').textContent='Conta: cada pessoa trabalha '+(7-offWeek)+' de 7 dias ('+(offWeek===1?'6x1':'5x2')+'), então para ter o mínimo todo dia a loja precisa de mínimo × 7 ÷ '+(7-offWeek)+'. Ainda não inclui férias, atestados nem os dias de parque; some 1 ou 2 pessoas de folga para cobrir isso. Pessoas com loja base PARK ou em loja sem mínimo não entram na conta.';
 }
 
 const pop=$('pop');let at=null;
