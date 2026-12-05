@@ -152,7 +152,7 @@ textarea{width:100%;height:150px;font:13px/1.4 ui-monospace,monospace;border:1px
   <div><h2>Equipe</h2><div style="overflow-x:auto"><table class="ed" id="emps"></table></div><button id="addE" style="margin-top:10px">Adicionar funcionária</button>
    <p class="note">Loja base: onde ela fica quando a escala é gerada. Para emprestar alguém, troque a célula na grade.</p></div>
   <div><h2>Lojas</h2><div style="overflow-x:auto"><table class="ed" id="shops"></table></div><button id="addS" style="margin-top:10px">Adicionar loja</button>
-   <p class="note">Mínimo: pessoas por dia na loja (0 = sem mínimo, como o parque). Grupo: lojas do mesmo grupo emprestam funcionária entre si ao gerar.</p></div>
+   <p class="note">Mínimo: pessoas por dia na loja, um valor de segunda a quinta e outro de sexta a domingo (0 = sem mínimo, como o parque). Grupo: lojas do mesmo grupo emprestam funcionária entre si ao gerar.</p></div>
  </div>
 </section>
 </div>
@@ -172,6 +172,8 @@ function weeksOf(S){const W=[];let cur=null;for(let d=1;d<=dimOf(S);d++){if(!cur
 const T5x2=new Date(2026,11,16);
 function folgasDia(S,d){return new Date(S.y,S.m,d)<T5x2?1:2}
 function folgasSemana(S,days){return Math.round(days.reduce((t,d)=>t+folgasDia(S,d),0)/7)}
+function minOf(S,s,d){const w=dowOf(S,d);const f=(w===5||w===6||w===0)&&s.minF!=null&&s.minF!=='';return +(f?s.minF:s.min)||0}
+function hasMin(s){return (+s.min||0)>0||(+s.minF||0)>0}
 function sunWorked(S,r,d){let n=0;for(let x=d-7;x>=1;x-=7){if(RES.includes(r[x]))break;n++}return n}
 function baseOf(S,e){return S.stores.some(s=>s.c===e.base)?e.base:S.stores[0].c}
 function peak(S,d){const w=dowOf(S,d);let p=(w===6||w===0)?4:w===5?2:0;if(S.m===11&&[24,25,31].includes(d))p+=20;if(S.m===0&&d===1)p+=20;return p}
@@ -185,7 +187,7 @@ function generate(S,from){
   const cnt={};wk.forEach(d=>{cnt[d]={};S.stores.forEach(s=>cnt[d][s.c]=0);S.emps.forEach(e=>{const v=S.grid[e.id][d];const c=v?v:baseOf(S,e);if(cnt[d][c]!==undefined)cnt[d][c]++})});
   const ord=S.emps.slice(wi%S.emps.length).concat(S.emps.slice(0,wi%S.emps.length));
   ord.forEach((e,i)=>{
-   const r=S.grid[e.id],st=baseOf(S,e),mn=+sm[st].min||0;
+   const r=S.grid[e.id],st=baseOf(S,e);
    const nonFE=wk.filter(d=>r[d]!=='FE').length;
    let need=folgasSemana(S,wk.filter(d=>r[d]!=='FE'))-wk.filter(d=>r[d]==='F').length;
    if(wk.some(d=>r[d]==='FE')&&nonFE<4)need=0;
@@ -193,12 +195,12 @@ function generate(S,from){
     const cand=open.filter(d=>!r[d]);if(!cand.length)break;
     let best=null,bs=-1e9;
     cand.forEach(d=>{
-     let sc=(cnt[d][st]-mn)*10-peak(S,d);
+     let sc=(cnt[d][st]-minOf(S,sm[st],d))*10-peak(S,d);
      const prev=Math.max(last[e.id],...wk.filter(x=>x<d&&RES.includes(r[x])));
      if(d-prev-1>6)sc-=300*(d-prev-6);
      if(need===1&&wk.length===7){const nx=open.filter(x=>x>d);if(nx.length>4)sc-=2}
      if(r[d-1]==='F'||r[d+1]==='F')sc+=3;
-     if(dowOf(S,d)===0){const w=sunWorked(S,r,d);sc+=w>=2?18:w===1?3:-4}
+     if(dowOf(S,d)===0){const w=sunWorked(S,r,d);sc+=w>=2?30:w===1?3:-4}
      sc+=((d*7+i*3+wi)%5)*.3;
      if(sc>bs){bs=sc;best=d}
     });
@@ -214,9 +216,9 @@ function generate(S,from){
    const ss=S.stores.filter(s=>(s.g||'')===g);
    const count=c=>S.emps.filter(e=>S.grid[e.id][d]===c).length;
    for(let k=0;k<20;k++){
-    const low=ss.filter(s=>+s.min>0&&count(s.c)<+s.min).sort((a,b)=>(count(a.c)-a.min)-(count(b.c)-b.min))[0];
+    const M=s=>minOf(S,s,d);const low=ss.filter(s=>M(s)>0&&count(s.c)<M(s)).sort((a,b)=>(count(a.c)-M(a))-(count(b.c)-M(b)))[0];
     if(!low)break;
-    const don=ss.filter(s=>s!==low&&count(s.c)>(+s.min||0)&&+s.min>0).sort((a,b)=>(count(b.c)-b.min)-(count(a.c)-a.min))[0];
+    const don=ss.filter(s=>s!==low&&hasMin(s)&&count(s.c)>M(s)).sort((a,b)=>(count(b.c)-M(b))-(count(a.c)-M(a)))[0];
     if(!don)break;
     const prevLoan=S.emps.find(e=>S.grid[e.id][d]===don.c&&S.grid[e.id][d-1]===low.c);
     const e=prevLoan||S.emps.find(e=>S.grid[e.id][d]===don.c);
@@ -275,7 +277,7 @@ function change(fn){if(!S)return;snap();fn();render();save()}
 
 function validate(){
  const D=dimOf(S),out=[],low={};
- for(let d=1;d<=D;d++)S.stores.forEach(s=>{if(!(+s.min>0))return;const n=S.emps.filter(e=>(S.grid[e.id]||{})[d]===s.c).length;if(n<+s.min){low[d+'-'+s.c]=1;out.push({d,t:'<b>'+esc(s.c)+'</b> com '+n+' de '+esc(s.min)+' no dia '+p2(d)})}});
+ for(let d=1;d<=D;d++)S.stores.forEach(s=>{const mn=minOf(S,s,d);if(!(mn>0))return;const n=S.emps.filter(e=>(S.grid[e.id]||{})[d]===s.c).length;if(n<mn){low[d+'-'+s.c]=1;out.push({d,t:'<b>'+esc(s.c)+'</b> com '+n+' de '+mn+' no dia '+p2(d)})}});
  S.emps.forEach(e=>{const r=S.grid[e.id]||{};let run=0,flag=0;for(let d=1;d<=D;d++){run=r[d]&&!RES.includes(r[d])?run+1:0;if(run===7&&!flag){flag=1;out.push({d,t:'<b>'+esc(e.n)+'</b> trabalha 7 dias seguidos até o dia '+p2(d)})}}
   weeksOf(S).forEach(wk=>{if(wk.length<7||wk.some(d=>!r[d]||r[d]==='FE'))return;const f=wk.filter(d=>r[d]==='F').length,q=folgasSemana(S,wk);if(f<q)out.push({d:wk[0],t:'<b>'+esc(e.n)+'</b> com '+f+' de '+q+' folgas na semana de '+p2(wk[0])+' a '+p2(wk[6])})})});
   S.emps.forEach(e=>{const r=S.grid[e.id]||{};let st=0,fl=0;for(let d=1;d<=D;d++){if(dowOf(S,d)!==0)continue;if(r[d]&&!RES.includes(r[d])){st++;if(st===3&&!fl){fl=1;out.push({d,t:'<b>'+esc(e.n)+'</b> trabalha 3 domingos seguidos (at\u00e9 '+p2(d)+'): precisa folgar um domingo'})}}else st=0}});
@@ -289,7 +291,7 @@ function render(){
  let h='<thead><tr><th class="d">Dia</th>'+S.emps.map(e=>'<th title="'+esc(e.n)+'">'+esc(e.n)+'</th>').join('')+S.stores.map(s=>'<th class="kh" title="'+esc(s.n)+'">'+esc(s.c)+'</th>').join('')+'</tr></thead><tbody>';
  for(let d=1;d<=D;d++){const w=dowOf(S,d);h+='<tr class="'+(w===0||w===6?'we':'')+'"><th class="d">'+p2(d)+' '+WD3[w]+'</th>';
   S.emps.forEach(e=>{const v=(S.grid[e.id]||{})[d]||'',s=sm[v];const st=s?' style="background:'+esc(s.cor)+';color:'+(lum(s.cor)<.55?'#fff':'#111')+'"':'';h+='<td class="c '+(RES.includes(v)?v:'')+'"'+st+' tabindex="0" data-e="'+e.id+'" data-d="'+d+'" title="'+esc(e.n+', dia '+d)+'">'+esc(v==='FE'?'FÉRIAS':v)+'</td>'});
-  S.stores.forEach(s=>{const n=S.emps.filter(e=>(S.grid[e.id]||{})[d]===s.c).length;h+='<td class="k '+(V.low[d+'-'+s.c]?'low':'')+'">'+n+(+s.min>0?'/'+esc(s.min):'')+'</td>'});
+  S.stores.forEach(s=>{const n=S.emps.filter(e=>(S.grid[e.id]||{})[d]===s.c).length;const mn=minOf(S,s,d);h+='<td class="k '+(V.low[d+'-'+s.c]?'low':'')+'">'+n+(mn>0?'/'+mn:'')+'</td>'});
   h+='</tr>'}
  $('grid').innerHTML=h+'</tbody>';
  $('legend').innerHTML=S.stores.map(s=>'<span><i style="background:'+esc(s.cor)+'"></i>'+esc(s.c)+' '+esc(s.n)+'</span>').join('')+'<span><i style="background:var(--off)"></i>F folga</span><span><i style="background:var(--soft)"></i>Férias</span>';
@@ -297,7 +299,7 @@ function render(){
  $('alerts').innerHTML=V.out.length?V.out.map(a=>'<li>'+a.t+'</li>').join(''):'<li>Nenhum problema: todas as lojas no mínimo e as folgas em dia (6x1 até 15/12, 5x2 a partir de 16/12).</li>';
  const cur=$('shopSel').value;$('shopSel').innerHTML=S.stores.map(s=>'<option value="'+esc(s.c)+'">'+esc(s.c+' · '+s.n)+'</option>').join('');if(cur&&sm[cur])$('shopSel').value=cur;
  $('emps').innerHTML='<thead><tr><th>Nome</th><th>Loja base</th><th></th></tr></thead><tbody>'+S.emps.map(e=>'<tr data-id="'+e.id+'"><td><input aria-label="Nome" data-k="n" value="'+esc(e.n)+'"></td><td><select aria-label="Loja base" data-k="base">'+S.stores.map(s=>'<option'+(s.c===e.base?' selected':'')+' value="'+esc(s.c)+'">'+esc(s.c)+'</option>').join('')+'</select></td><td><button class="x" aria-label="Remover">&times;</button></td></tr>').join('')+'</tbody>';
- $('shops').innerHTML='<thead><tr><th>Sigla</th><th>Nome</th><th>Cor</th><th>Mín.</th><th>Grupo</th><th></th></tr></thead><tbody>'+S.stores.map((s,i)=>'<tr data-i="'+i+'"><td><input aria-label="Sigla" data-k="c" value="'+esc(s.c)+'" style="min-width:6em"></td><td><input aria-label="Nome" data-k="n" value="'+esc(s.n)+'" style="min-width:7em"></td><td><input type="color" aria-label="Cor" data-k="cor" value="'+esc(s.cor)+'"></td><td><input type="number" min="0" aria-label="Mínimo" data-k="min" value="'+esc(s.min)+'" style="width:4em"></td><td><input aria-label="Grupo" data-k="g" value="'+esc(s.g||'')+'" style="min-width:5em"></td><td><button class="x" aria-label="Remover loja">&times;</button></td></tr>').join('')+'</tbody>';
+ $('shops').innerHTML='<thead><tr><th>Sigla</th><th>Nome</th><th>Cor</th><th>Mín. seg–qui</th><th>Mín. sex–dom</th><th>Grupo</th><th></th></tr></thead><tbody>'+S.stores.map((s,i)=>'<tr data-i="'+i+'"><td><input aria-label="Sigla" data-k="c" value="'+esc(s.c)+'" style="min-width:6em"></td><td><input aria-label="Nome" data-k="n" value="'+esc(s.n)+'" style="min-width:7em"></td><td><input type="color" aria-label="Cor" data-k="cor" value="'+esc(s.cor)+'"></td><td><input type="number" min="0" aria-label="Mínimo" data-k="min" value="'+esc(s.min)+'" style="width:4em"></td><td><input type="number" min="0" aria-label="Mínimo sexta a domingo" data-k="minF" value="'+esc(s.minF??s.min)+'" style="width:4em"></td><td><input aria-label="Grupo" data-k="g" value="'+esc(s.g||'')+'" style="min-width:5em"></td><td><button class="x" aria-label="Remover loja">&times;</button></td></tr>').join('')+'</tbody>';
  renderExtra(D);
  $('undo').disabled=!hist.length;
 }
@@ -308,10 +310,10 @@ function renderExtra(D){
  $('suns').innerHTML='<thead><tr><th>Nome</th><th>Domingos de folga</th><th>Situação</th></tr></thead><tbody>'+rows.map(x=>{const st=x.seg>=3?'<span class="bad">'+x.seg+' domingos seguidos trabalhando</span>':x.seg===2?'<span class="bad">precisa folgar o próximo domingo</span>':x.off.length?'<span class="ok">em dia</span>':'<span class="ok">ainda sem folga de domingo</span>';return '<tr><td>'+esc(x.e.n)+'</td><td>'+(x.off.length?x.off.map(p2).join(', '):'nenhum')+'</td><td>'+st+'</td></tr>'}).join('')+'</tbody>';
  const offWeek=folgasDia(S,D);
  const work=(7-offWeek)/7;let tN=0,tH=0;
- const lines=S.stores.filter(s=>+s.min>0).map(s=>{const need=Math.ceil(+s.min/work),has=S.emps.filter(e=>e.base===s.c).length;tN+=need;tH+=has;const f=need-has;return '<tr><td>'+esc(s.c)+' · '+esc(s.n)+'</td><td class="n">'+esc(s.min)+'</td><td class="n">'+need+'</td><td class="n">'+has+'</td><td class="n '+(f>0?'bad':'ok')+'">'+(f>0?'faltam '+f:f<0?'sobram '+(-f):'ok')+'</td></tr>'}).join('');
+ const lines=S.stores.filter(hasMin).map(s=>{const wk=[0,1,2,3,4,5,6].reduce((t,i)=>{const w=i;const f=(w===5||w===6||w===0)&&s.minF!=null&&s.minF!=='';return t+(+(f?s.minF:s.min)||0)},0);const need=Math.ceil(wk/(7-offWeek)),has=S.emps.filter(e=>e.base===s.c).length;tN+=need;tH+=has;const f=need-has;return '<tr><td>'+esc(s.c)+' · '+esc(s.n)+'</td><td class="n">'+esc(s.min)+(s.minF!=null&&+s.minF!==+s.min?' / '+esc(s.minF):'')+'</td><td class="n">'+need+'</td><td class="n">'+has+'</td><td class="n '+(f>0?'bad':'ok')+'">'+(f>0?'faltam '+f:f<0?'sobram '+(-f):'ok')+'</td></tr>'}).join('');
  const fT=tN-tH;
- $('hire').innerHTML='<thead><tr><th>Loja</th><th>Mín./dia</th><th>Precisa ter</th><th>Tem (loja base)</th><th>Situação</th></tr></thead><tbody>'+lines+'</tbody><tfoot><tr><td>Total</td><td></td><td class="n">'+tN+'</td><td class="n">'+tH+'</td><td class="n '+(fT>0?'bad':'ok')+'">'+(fT>0?'contratar '+fT:'equipe suficiente')+'</td></tr></tfoot>';
- $('hireNote').textContent='Conta: cada pessoa trabalha '+(7-offWeek)+' de 7 dias ('+(offWeek===1?'6x1':'5x2')+'), então para ter o mínimo todo dia a loja precisa de mínimo × 7 ÷ '+(7-offWeek)+'. Ainda não inclui férias, atestados nem os dias de parque; some 1 ou 2 pessoas de folga para cobrir isso. Pessoas com loja base PARK ou em loja sem mínimo não entram na conta.';
+ $('hire').innerHTML='<thead><tr><th>Loja</th><th>Mín. (seg–qui / sex–dom)</th><th>Precisa ter</th><th>Tem (loja base)</th><th>Situação</th></tr></thead><tbody>'+lines+'</tbody><tfoot><tr><td>Total</td><td></td><td class="n">'+tN+'</td><td class="n">'+tH+'</td><td class="n '+(fT>0?'bad':'ok')+'">'+(fT>0?'contratar '+fT:'equipe suficiente')+'</td></tr></tfoot>';
+ $('hireNote').textContent='Conta: cada pessoa trabalha '+(7-offWeek)+' de 7 dias ('+(offWeek===1?'6x1':'5x2')+'), então a loja precisa de (soma dos mínimos da semana) ÷ '+(7-offWeek)+'. Ex.: 3 de seg a qui e 4 de sex a dom = 24 dias de trabalho por semana ÷ 5 = 5 pessoas. Ainda não inclui férias, atestados nem os dias de parque; some 1 ou 2 pessoas de folga para cobrir isso. Pessoas com loja base PARK ou em loja sem mínimo não entram na conta.';
 }
 
 const pop=$('pop');let at=null;
@@ -336,9 +338,9 @@ $('emps').addEventListener('click',ev=>{if(!ev.target.closest('.x'))return;const
 $('addE').onclick=()=>change(()=>{const id=S.seq=(S.seq||S.emps.length+1);S.seq++;S.emps.push({id,n:'Nova '+id,base:S.stores[0].c});S.grid[id]={}});
 $('shops').addEventListener('change',ev=>{const tr=ev.target.closest('tr'),k=ev.target.dataset.k;if(!tr||!k)return;const s=S.stores[+tr.dataset.i];let v=ev.target.value.trim();
  if(k==='c'){v=v.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);if(!v||RES.includes(v)||S.stores.some(x=>x!==s&&x.c===v)){toast('Sigla inválida ou repetida');render();return}}
- change(()=>{if(k==='c'){const o=s.c;S.emps.forEach(e=>{if(e.base===o)e.base=v;const r=S.grid[e.id]||{};for(const d in r)if(r[d]===o)r[d]=v})}s[k]=k==='min'?Math.max(0,+v||0):v})});
+ change(()=>{if(k==='c'){const o=s.c;S.emps.forEach(e=>{if(e.base===o)e.base=v;const r=S.grid[e.id]||{};for(const d in r)if(r[d]===o)r[d]=v})}s[k]=(k==='min'||k==='minF')?Math.max(0,+v||0):v})});
 $('shops').addEventListener('click',ev=>{if(!ev.target.closest('.x'))return;if(S.stores.length<2){toast('Mantenha ao menos uma loja');return}const i=+ev.target.closest('tr').dataset.i;change(()=>{const c=S.stores[i].c;S.stores.splice(i,1);S.emps.forEach(e=>{if(e.base===c)e.base=S.stores[0].c})})});
-$('addS').onclick=()=>change(()=>{let i=1;while(S.stores.some(s=>s.c==='LOJA'+i))i++;S.stores.push({c:'LOJA'+i,n:'Loja '+i,cor:'#d9d9d9',min:0,g:''})});
+$('addS').onclick=()=>change(()=>{let i=1;while(S.stores.some(s=>s.c==='LOJA'+i))i++;S.stores.push({c:'LOJA'+i,n:'Loja '+i,cor:'#d9d9d9',min:0,minF:0,g:''})});
 
 function wpp(){const c=$('shopSel').value,s=S.stores.find(x=>x.c===c),D=dimOf(S);let t='*Escala '+s.n+' ('+c+') · '+MES[cm]+' de '+cy+'*\n';
  for(let d=1;d<=D;d++){const ns=S.emps.filter(e=>(S.grid[e.id]||{})[d]===c).map(e=>e.n);if(ns.length)t+='\n'+p2(d)+' '+WD3[dowOf(S,d)]+': '+ns.join(', ')}return t}
