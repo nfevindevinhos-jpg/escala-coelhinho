@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escala Coelhinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE prática e calma, ferramenta de gerente de loja que usa no celular
+   IDEA o cronograma impresso da sorveteria: dias nas linhas, meninas nas colunas, siglas das lojas
+   PICTURE a própria grade, com folgas em preto, lojas com sua cor e contagem por loja que fica vermelha
+   COLOUR vermelho Coelhinho, branco, tinta escura; amarelo NOVA e verde PARK como na planilha
+   TYPE Baloo 2 títulos + Inter texto */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17181a);--ink:light-dark(#1b1c1e,#eceef0);--red:light-dark(#c8102e,#ff5a6e);--soft:light-dark(#f5f2f2,#212327);--line:light-dark(#d9d3d3,#363a40);--mute:light-dark(#5d6168,#a6acb3);--off:light-dark(#1b1c1e,#eceef0);--offink:light-dark(#fff,#17181a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Baloo 2",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.5vw,44px)}h2{font-size:24px;margin-bottom:10px}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px)}.wrap{max-width:1400px;margin:0 auto}
+button,input,select{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--bg);border-radius:8px;cursor:pointer;font-weight:500}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:hover{filter:brightness(.95)}
+input,select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#login{min-height:100vh;display:grid;place-items:center;background:var(--red);padding:16px}
+#login form{background:var(--bg);border-radius:16px;padding:28px;width:min(380px,100%);display:grid;gap:12px}
+#login label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+#login .err{color:var(--red);font-size:14px;min-height:20px;margin:0}
+</style>
+<div id="login">
+ <form id="lf" autocomplete="on">
+  <h1 style="color:var(--red)">Coelhinho</h1>
+  <p class="note" style="margin:0">Escala das sorveterias. Entre com seu usuário.</p>
+  <label>Usuário<input id="lu" name="username" autocomplete="username" required></label>
+  <label>Senha<input id="lp" name="password" type="password" autocomplete="current-password" required></label>
+  <p class="err" id="le"></p>
+  <button class="pri" type="submit">Entrar</button>
+ </form>
+</div>
+
+<style>
+#app{display:none}
+.top{background:var(--red);color:#fff}
+.top .note{color:#ffe3e7}
+.head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:end}
+.top button{border-color:#fff;background:transparent;color:#fff}
+.top button.pri{background:#fff;color:var(--red)}
+.top input{background:#fff;color:#1b1c1e;border-color:#fff;width:5.5em}
+.month{display:flex;align-items:center;gap:6px}.month b{min-width:9.5em;text-align:center;font-size:18px}.month button{width:44px;padding:0}
+.who{font-size:14px;text-align:right}
+.alrt{display:flex;gap:16px;align-items:baseline;margin-top:14px;font-size:15px}
+.alrt b{font-family:"Baloo 2",sans-serif;font-size:30px;line-height:1}
+</style>
+<div id="app">
+<section class="band top">
+ <div class="wrap">
+  <div class="head">
+   <div><h1>Cronograma Coelhinho</h1><p class="note" id="sync">Carregando…</p></div>
+   <div class="who"><span id="uname"></span> · <button id="out" style="min-height:36px">Sair</button></div>
+  </div>
+  <div class="bar" style="margin-top:14px">
+   <div class="month"><button id="prev" aria-label="Mês anterior">&#8249;</button><b id="mName"></b><button id="next" aria-label="Próximo mês">&#8250;</button></div>
+   <label class="bar" style="gap:6px">Gerar a partir do dia <input id="from" type="number" min="1" max="31"></label>
+   <button class="pri" id="gen">Gerar escala</button>
+   <button id="undo">Desfazer</button>
+  </div>
+  <div class="alrt"><span><b id="nAl">0</b> alertas</span><span id="alHint" class="note" style="margin:0"></span></div>
+ </div>
+</section>
+
+<style>
+.gbox{overflow:auto;max-height:80vh;border:1px solid var(--line);border-radius:8px}
+table.g{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.g th,.g td{border:1px solid var(--line);text-align:center;height:32px;padding:0 4px;white-space:nowrap}
+.g thead th{position:sticky;top:0;z-index:3;background:var(--soft);font-weight:600;white-space:normal;min-width:66px;max-width:84px;line-height:1.1;padding:4px;font-size:11px}
+.g th.d{position:sticky;left:0;z-index:2;background:var(--bg);min-width:62px;font-weight:600}
+.g thead th.d{z-index:4;background:var(--soft)}
+.g tr.we th.d,.g tr.we td.w{color:var(--red)}
+.g td.c{cursor:pointer;font-weight:600;min-width:66px}
+.g td.F{background:var(--off);color:var(--offink)}
+.g td.FE{background:var(--soft);color:var(--mute);font-weight:500}
+.g td.k{font-weight:600;min-width:44px;background:var(--soft)}
+.g td.k.low{background:var(--red);color:#fff}
+.g th.kh{background:color-mix(in srgb,var(--soft) 60%,var(--line))}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:5px;border:1px solid var(--line)}
+.pop{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--ink);border-radius:10px;padding:6px;display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:290px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.pop.on{display:grid}.pop .t{grid-column:1/-1;font-size:13px;color:var(--mute);padding:2px 4px}
+.pop button{min-height:42px;padding:0 4px;font-size:13px;font-weight:600;border-color:var(--line)}
+</style>
+<section class="band">
+ <div class="wrap">
+  <div class="gbox"><table class="g" id="grid"></table></div>
+  <div class="legend" id="legend"></div>
+  <p class="note">Toque numa célula para trocar a loja, dar folga ou férias. As colunas à direita contam quem está em cada loja; vermelho = abaixo do mínimo. Até 15/12 vale a 6x1 (1 folga por semana); a partir de 16/12, a 5x2 (2 folgas). "Gerar escala" refaz do dia escolhido até o fim do mês e mantém as férias.</p>
+ </div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.alt{background:var(--soft)}
+.al{list-style:none;margin:0;padding:0}.al li{border-top:1px solid var(--line);padding:8px 0;font-size:15px}
+.al b{color:var(--red)}
+.ed{width:100%;border-collapse:collapse;font-size:14px}.ed th,.ed td{padding:4px;border-bottom:1px solid var(--line);text-align:left}
+.ed th{font-size:13px;color:var(--mute);font-weight:600}.ed input,.ed select{width:100%;padding:4px 6px}
+.ed input[type=color]{width:44px;padding:2px}.ed .x{width:44px;padding:0;border-color:var(--line)}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+textarea{width:100%;height:150px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}.toast.on{opacity:1}
+</style>
+<section class="band alt">
+ <div class="wrap two">
+  <div><h2>Alertas</h2><ul class="al" id="alerts"></ul></div>
+  <div>
+   <h2>Mandar para a equipe</h2>
+   <div class="bar"><select id="shopSel" aria-label="Loja"></select><button id="cpW">Copiar para WhatsApp</button><button id="cpX">Copiar para Excel</button></div>
+   <p class="note">WhatsApp: a escala da loja escolhida, dia a dia. Excel: a grade inteira, para colar na planilha.</p>
+   <div id="outbox" style="display:none;margin-top:10px"><p class="note">Selecione e copie o texto:</p><textarea id="outT" readonly></textarea></div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap two">
+  <div><h2>Equipe</h2><div style="overflow-x:auto"><table class="ed" id="emps"></table></div><button id="addE" style="margin-top:10px">Adicionar funcionária</button>
+   <p class="note">Loja base: onde ela fica quando a escala é gerada. Para emprestar alguém, troque a célula na grade.</p></div>
+  <div><h2>Lojas</h2><div style="overflow-x:auto"><table class="ed" id="shops"></table></div><button id="addS" style="margin-top:10px">Adicionar loja</button>
+   <p class="note">Mínimo: pessoas por dia na loja (0 = sem mínimo, como o parque). Grupo: lojas do mesmo grupo emprestam funcionária entre si ao gerar.</p></div>
+ </div>
+</section>
+</div>
+<div class="pop" id="pop" role="menu"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+//GEN-START
+const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const WD3=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
+const RES=['F','FE'];
+const dimOf=S=>new Date(S.y,S.m+1,0).getDate();
+const dowOf=(S,d)=>new Date(S.y,S.m,d).getDay();
+function weeksOf(S){const W=[];let cur=null;for(let d=1;d<=dimOf(S);d++){if(!cur||dowOf(S,d)===1){cur=[];W.push(cur)}cur.push(d)}return W}
+const T5x2=new Date(2026,11,16);
+function folgasDia(S,d){return new Date(S.y,S.m,d)<T5x2?1:2}
+function folgasSemana(S,days){return Math.round(days.reduce((t,d)=>t+folgasDia(S,d),0)/7)}
+function baseOf(S,e){return S.stores.some(s=>s.c===e.base)?e.base:S.stores[0].c}
+function peak(S,d){const w=dowOf(S,d);let p=(w===6||w===0)?4:w===5?2:0;if(S.m===11&&[24,25,31].includes(d))p+=20;if(S.m===0&&d===1)p+=20;return p}
+function generate(S,from){
+ const D=dimOf(S),sm=Object.fromEntries(S.stores.map(s=>[s.c,s]));
+ from=Math.max(1,Math.min(D,from|0||1));
+ S.emps.forEach(e=>{const r=S.grid[e.id]=S.grid[e.id]||{};for(let d=from;d<=D;d++)if(r[d]!=='FE')delete r[d]});
+ const last={};S.emps.forEach(e=>{const r=S.grid[e.id];let l=0;for(let d=1;d<from;d++)if(RES.includes(r[d]))l=d;last[e.id]=l});
+ weeksOf(S).forEach((wk,wi)=>{
+  const open=wk.filter(d=>d>=from);if(!open.length)return;
+  const cnt={};wk.forEach(d=>{cnt[d]={};S.stores.forEach(s=>cnt[d][s.c]=0);S.emps.forEach(e=>{const v=S.grid[e.id][d];const c=v?v:baseOf(S,e);if(cnt[d][c]!==undefined)cnt[d][c]++})});
+  const ord=S.emps.slice(wi%S.emps.length).concat(S.emps.slice(0,wi%S.emps.length));
+  ord.forEach((e,i)=>{
+   const r=S.grid[e.id],st=baseOf(S,e),mn=+sm[st].min||0;
+   const nonFE=wk.filter(d=>r[d]!=='FE').length;
+   let need=folgasSemana(S,wk.filter(d=>r[d]!=='FE'))-wk.filter(d=>r[d]==='F').length;
+   if(wk.some(d=>r[d]==='FE')&&nonFE<4)need=0;
+   while(need>0){
+    const cand=open.filter(d=>!r[d]);if(!cand.length)break;
+    let best=null,bs=-1e9;
+    cand.forEach(d=>{
+     let sc=(cnt[d][st]-mn)*10-peak(S,d);
+     const prev=Math.max(last[e.id],...wk.filter(x=>x<d&&RES.includes(r[x])));
+     if(d-prev-1>6)sc-=300*(d-prev-6);
+     if(need===1&&wk.length===7){const nx=open.filter(x=>x>d);if(nx.length>4)sc-=2}
+     if(r[d-1]==='F'||r[d+1]==='F')sc+=3;
+     sc+=((d*7+i*3+wi)%5)*.3;
+     if(sc>bs){bs=sc;best=d}
+    });
+    r[best]='F';cnt[best][st]--;need--;
+   }
+   const offs=wk.filter(d=>RES.includes(r[d]));if(offs.length)last[e.id]=Math.max(...offs);
+  });
+  open.forEach(d=>S.emps.forEach(e=>{const r=S.grid[e.id];if(!r[d])r[d]=baseOf(S,e)}));
+ });
+ for(let d=from;d<=D;d++){
+  const groups=[...new Set(S.stores.map(s=>s.g||''))];
+  groups.forEach(g=>{
+   const ss=S.stores.filter(s=>(s.g||'')===g);
+   const count=c=>S.emps.filter(e=>S.grid[e.id][d]===c).length;
+   for(let k=0;k<20;k++){
+    const low=ss.filter(s=>+s.min>0&&count(s.c)<+s.min).sort((a,b)=>(count(a.c)-a.min)-(count(b.c)-b.min))[0];
+    if(!low)break;
+    const don=ss.filter(s=>s!==low&&count(s.c)>(+s.min||0)&&+s.min>0).sort((a,b)=>(count(b.c)-b.min)-(count(a.c)-a.min))[0];
+    if(!don)break;
+    const prevLoan=S.emps.find(e=>S.grid[e.id][d]===don.c&&S.grid[e.id][d-1]===low.c);
+    const e=prevLoan||S.emps.find(e=>S.grid[e.id][d]===don.c);
+    if(!e)break;S.grid[e.id][d]=low.c;
+   }
+  });
+ }
+ return S;
+}
+//GEN-END
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const lum=h=>{const n=parseInt(String(h).slice(1),16);if(isNaN(n))return 1;return((n>>16&255)*.299+(n>>8&255)*.587+(n&255)*.114)/255};
+const SB_URL='https://oylwrqqhbqelyfbqbdft.supabase.co',SB_KEY='sb_publishable_qtwaQg5Odtf4ExpdB3ATDg_34x4giir',DOM='@coelhinho.app';
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
+let me=null;
+const nomeDe=email=>{const u=String(email||'').split('@')[0];return u.charAt(0).toUpperCase()+u.slice(1)};
+$('lf').addEventListener('submit',async ev=>{ev.preventDefault();if(!sb){$('le').textContent='Sem internet. Tente de novo.';return}
+ $('le').textContent='Entrando…';let u=$('lu').value.trim().toLowerCase();if(!u.includes('@'))u+=DOM;
+ const {data,error}=await sb.auth.signInWithPassword({email:u,password:$('lp').value});
+ if(error){$('le').textContent='Usuário ou senha incorretos.';return}
+ $('le').textContent='';me={nome:nomeDe(data.user.email)};start()});
+$('out').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}me=null;if(chan){sb.removeChannel(chan);chan=null}$('app').style.display='none';$('login').style.display='grid';$('lp').value=''};
+
+let S=null,chan=null,hist=[],dirty=false,saving=false,loadT=null;
+const now=new Date();let cy=now.getFullYear(),cm=now.getMonth();
+const key=()=>cy+'-'+p2(cm+1);
+const clone=o=>JSON.parse(JSON.stringify(o));
+function sync(t){$('sync').textContent=t}
+let lastTpl=null;
+function blank(){const t=lastTpl||{stores:[{c:'PASS',n:'Passarela',cor:'#ffffff',min:3,g:'Porto'}],emps:[]};return{y:cy,m:cm,stores:clone(t.stores),emps:clone(t.emps),grid:{},seq:(t.seq||t.emps.length+1)}}
+function start(){$('login').style.display='none';$('app').style.display='block';$('uname').textContent=me.nome;open()}
+async function open(){
+ if(chan){sb.removeChannel(chan);chan=null}clearTimeout(loadT);S=null;hist=[];render();
+ const k=key();sync('Carregando…');loadT=setTimeout(()=>sync('Demorando para carregar. Verifique a internet.'),10000);
+ const {data,error}=await sb.from('escalas_coelhinho').select('dados,por,updated_at').eq('mes',k).maybeSingle();
+ clearTimeout(loadT);if(k!==key())return;
+ if(error){sync('Erro ao carregar: '+error.message);return}
+ if(data){S=data.dados;lastTpl=S;sync('Salvo · última edição: '+(data.por||'')+' '+new Date(data.updated_at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))}
+ else{S=generate(blank(),1);save()}
+ render();
+ chan=sb.channel('esc-'+k).on('postgres_changes',{event:'*',schema:'public',table:'escalas_coelhinho',filter:'mes=eq.'+k},p=>{if(dirty||saving||!p.new||!p.new.dados)return;S=p.new.dados;lastTpl=S;render();sync('Atualizado por '+(p.new.por||'')+' agora')}).subscribe();
+}
+let tmr=null;
+function save(){dirty=true;clearTimeout(tmr);tmr=setTimeout(flush,700)}
+async function flush(){
+ if(!S)return;if(saving){tmr=setTimeout(flush,400);return}
+ saving=true;dirty=false;sync('Salvando…');
+ const {error}=await sb.from('escalas_coelhinho').upsert({mes:key(),dados:clone(S),por:me?me.nome:'',updated_at:new Date().toISOString()});
+ saving=false;
+ if(error){dirty=true;sync('Não salvou: '+error.message)}else{lastTpl=S;sync('Salvo · '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}
+}
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>40)hist.shift()};
+function change(fn){if(!S)return;snap();fn();render();save()}
+
+function validate(){
+ const D=dimOf(S),out=[],low={};
+ for(let d=1;d<=D;d++)S.stores.forEach(s=>{if(!(+s.min>0))return;const n=S.emps.filter(e=>(S.grid[e.id]||{})[d]===s.c).length;if(n<+s.min){low[d+'-'+s.c]=1;out.push({d,t:'<b>'+esc(s.c)+'</b> com '+n+' de '+esc(s.min)+' no dia '+p2(d)})}});
+ S.emps.forEach(e=>{const r=S.grid[e.id]||{};let run=0,flag=0;for(let d=1;d<=D;d++){run=r[d]&&!RES.includes(r[d])?run+1:0;if(run===7&&!flag){flag=1;out.push({d,t:'<b>'+esc(e.n)+'</b> trabalha 7 dias seguidos até o dia '+p2(d)})}}
+  weeksOf(S).forEach(wk=>{if(wk.length<7||wk.some(d=>!r[d]||r[d]==='FE'))return;const f=wk.filter(d=>r[d]==='F').length,q=folgasSemana(S,wk);if(f<q)out.push({d:wk[0],t:'<b>'+esc(e.n)+'</b> com '+f+' de '+q+' folgas na semana de '+p2(wk[0])+' a '+p2(wk[6])})})});
+ out.sort((a,b)=>a.d-b.d);return{out,low};
+}
+function render(){
+ $('mName').textContent=MES[cm]+' de '+cy;
+ if(!S){$('grid').innerHTML='';$('alerts').innerHTML='';return}
+ const D=dimOf(S),sm=Object.fromEntries(S.stores.map(s=>[s.c,s])),V=validate();
+ if(!$('from').value||+$('from').value>D)$('from').value=Math.min(D,(cy===now.getFullYear()&&cm===now.getMonth())?now.getDate()+1:1);
+ let h='<thead><tr><th class="d">Dia</th>'+S.emps.map(e=>'<th title="'+esc(e.n)+'">'+esc(e.n)+'</th>').join('')+S.stores.map(s=>'<th class="kh" title="'+esc(s.n)+'">'+esc(s.c)+'</th>').join('')+'</tr></thead><tbody>';
+ for(let d=1;d<=D;d++){const w=dowOf(S,d);h+='<tr class="'+(w===0||w===6?'we':'')+'"><th class="d">'+p2(d)+' '+WD3[w]+'</th>';
+  S.emps.forEach(e=>{const v=(S.grid[e.id]||{})[d]||'',s=sm[v];const st=s?' style="background:'+esc(s.cor)+';color:'+(lum(s.cor)<.55?'#fff':'#111')+'"':'';h+='<td class="c '+(RES.includes(v)?v:'')+'"'+st+' tabindex="0" data-e="'+e.id+'" data-d="'+d+'" title="'+esc(e.n+', dia '+d)+'">'+esc(v==='FE'?'FÉRIAS':v)+'</td>'});
+  S.stores.forEach(s=>{const n=S.emps.filter(e=>(S.grid[e.id]||{})[d]===s.c).length;h+='<td class="k '+(V.low[d+'-'+s.c]?'low':'')+'">'+n+(+s.min>0?'/'+esc(s.min):'')+'</td>'});
+  h+='</tr>'}
+ $('grid').innerHTML=h+'</tbody>';
+ $('legend').innerHTML=S.stores.map(s=>'<span><i style="background:'+esc(s.cor)+'"></i>'+esc(s.c)+' '+esc(s.n)+'</span>').join('')+'<span><i style="background:var(--off)"></i>F folga</span><span><i style="background:var(--soft)"></i>Férias</span>';
+ $('nAl').textContent=V.out.length;$('alHint').textContent=V.out.length?'veja a lista abaixo da grade':'tudo dentro das regras';
+ $('alerts').innerHTML=V.out.length?V.out.map(a=>'<li>'+a.t+'</li>').join(''):'<li>Nenhum problema: todas as lojas no mínimo e as folgas em dia (6x1 até 15/12, 5x2 a partir de 16/12).</li>';
+ const cur=$('shopSel').value;$('shopSel').innerHTML=S.stores.map(s=>'<option value="'+esc(s.c)+'">'+esc(s.c+' · '+s.n)+'</option>').join('');if(cur&&sm[cur])$('shopSel').value=cur;
+ $('emps').innerHTML='<thead><tr><th>Nome</th><th>Loja base</th><th></th></tr></thead><tbody>'+S.emps.map(e=>'<tr data-id="'+e.id+'"><td><input aria-label="Nome" data-k="n" value="'+esc(e.n)+'"></td><td><select aria-label="Loja base" data-k="base">'+S.stores.map(s=>'<option'+(s.c===e.base?' selected':'')+' value="'+esc(s.c)+'">'+esc(s.c)+'</option>').join('')+'</select></td><td><button class="x" aria-label="Remover">&times;</button></td></tr>').join('')+'</tbody>';
+ $('shops').innerHTML='<thead><tr><th>Sigla</th><th>Nome</th><th>Cor</th><th>Mín.</th><th>Grupo</th><th></th></tr></thead><tbody>'+S.stores.map((s,i)=>'<tr data-i="'+i+'"><td><input aria-label="Sigla" data-k="c" value="'+esc(s.c)+'" style="min-width:6em"></td><td><input aria-label="Nome" data-k="n" value="'+esc(s.n)+'" style="min-width:7em"></td><td><input type="color" aria-label="Cor" data-k="cor" value="'+esc(s.cor)+'"></td><td><input type="number" min="0" aria-label="Mínimo" data-k="min" value="'+esc(s.min)+'" style="width:4em"></td><td><input aria-label="Grupo" data-k="g" value="'+esc(s.g||'')+'" style="min-width:5em"></td><td><button class="x" aria-label="Remover loja">&times;</button></td></tr>').join('')+'</tbody>';
+ $('undo').disabled=!hist.length;
+}
+
+const pop=$('pop');let at=null;
+function openPop(td){const id=+td.dataset.e,d=+td.dataset.d,e=S.emps.find(x=>x.id===id);at={id,d};
+ pop.innerHTML='<div class="t">'+esc(e.n)+' · dia '+d+'</div>'+S.stores.map(s=>'<button data-v="'+esc(s.c)+'" style="background:'+esc(s.cor)+';color:'+(lum(s.cor)<.55?'#fff':'#111')+'">'+esc(s.c)+'</button>').join('')+'<button data-v="F" style="background:var(--off);color:var(--offink)">Folga</button><button data-v="FE">Férias</button><button data-v="">Limpar</button>';
+ const r=td.getBoundingClientRect();pop.classList.add('on');const pw=pop.offsetWidth,ph=pop.offsetHeight;
+ pop.style.left=Math.max(8,Math.min(innerWidth-pw-8,r.left+r.width/2-pw/2))+'px';pop.style.top=(r.bottom+ph+8<innerHeight?r.bottom+4:Math.max(8,r.top-ph-4))+'px';pop.querySelector('button')?.focus()}
+const closePop=()=>{pop.classList.remove('on');at=null};
+pop.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!at)return;const {id,d}=at;closePop();change(()=>{const r=S.grid[id]=S.grid[id]||{};if(b.dataset.v)r[d]=b.dataset.v;else delete r[d]})});
+$('grid').addEventListener('click',ev=>{const td=ev.target.closest('td.c');if(td){ev.stopPropagation();openPop(td)}});
+$('grid').addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){const td=ev.target.closest('td.c');if(td){ev.preventDefault();openPop(td)}}});
+document.addEventListener('click',ev=>{if(!pop.contains(ev.target))closePop()});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closePop()});
+addEventListener('scroll',closePop,true);
+
+$('gen').onclick=()=>change(()=>{generate(S,+$('from').value||1);toast('Escala gerada a partir do dia '+p2(+$('from').value||1))});
+$('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());render();save()}};
+const mv=k=>{if(dirty){clearTimeout(tmr);flush()}cm+=k;if(cm<0){cm=11;cy--}if(cm>11){cm=0;cy++}$('from').value='';open()};
+$('prev').onclick=()=>mv(-1);$('next').onclick=()=>mv(1);
+$('emps').addEventListener('change',ev=>{const tr=ev.target.closest('tr'),k=ev.target.dataset.k;if(!tr||!k)return;change(()=>{const e=S.emps.find(x=>x.id===+tr.dataset.id);if(e)e[k]=ev.target.value.trim()})});
+$('emps').addEventListener('click',ev=>{if(!ev.target.closest('.x'))return;const id=+ev.target.closest('tr').dataset.id;change(()=>{S.emps=S.emps.filter(e=>e.id!==id);delete S.grid[id]})});
+$('addE').onclick=()=>change(()=>{const id=S.seq=(S.seq||S.emps.length+1);S.seq++;S.emps.push({id,n:'Nova '+id,base:S.stores[0].c});S.grid[id]={}});
+$('shops').addEventListener('change',ev=>{const tr=ev.target.closest('tr'),k=ev.target.dataset.k;if(!tr||!k)return;const s=S.stores[+tr.dataset.i];let v=ev.target.value.trim();
+ if(k==='c'){v=v.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);if(!v||RES.includes(v)||S.stores.some(x=>x!==s&&x.c===v)){toast('Sigla inválida ou repetida');render();return}}
+ change(()=>{if(k==='c'){const o=s.c;S.emps.forEach(e=>{if(e.base===o)e.base=v;const r=S.grid[e.id]||{};for(const d in r)if(r[d]===o)r[d]=v})}s[k]=k==='min'?Math.max(0,+v||0):v})});
+$('shops').addEventListener('click',ev=>{if(!ev.target.closest('.x'))return;if(S.stores.length<2){toast('Mantenha ao menos uma loja');return}const i=+ev.target.closest('tr').dataset.i;change(()=>{const c=S.stores[i].c;S.stores.splice(i,1);S.emps.forEach(e=>{if(e.base===c)e.base=S.stores[0].c})})});
+$('addS').onclick=()=>change(()=>{let i=1;while(S.stores.some(s=>s.c==='LOJA'+i))i++;S.stores.push({c:'LOJA'+i,n:'Loja '+i,cor:'#d9d9d9',min:0,g:''})});
+
+function wpp(){const c=$('shopSel').value,s=S.stores.find(x=>x.c===c),D=dimOf(S);let t='*Escala '+s.n+' ('+c+') · '+MES[cm]+' de '+cy+'*\n';
+ for(let d=1;d<=D;d++){const ns=S.emps.filter(e=>(S.grid[e.id]||{})[d]===c).map(e=>e.n);if(ns.length)t+='\n'+p2(d)+' '+WD3[dowOf(S,d)]+': '+ns.join(', ')}return t}
+function tsv(){const D=dimOf(S);let t='CRONOGRAMA '+MES[cm].toUpperCase()+' '+cy+'\nDIA\tSEMANA\t'+S.emps.map(e=>e.n.toUpperCase()).join('\t');for(let d=1;d<=D;d++)t+='\n'+d+'\t'+WD3[dowOf(S,d)]+'\t'+S.emps.map(e=>{const v=(S.grid[e.id]||{})[d]||'';return v==='FE'?'FÉRIAS':v}).join('\t');return t}
+async function copy(t){try{await navigator.clipboard.writeText(t);$('outbox').style.display='none';toast('Copiado')}catch(e){$('outT').value=t;$('outbox').style.display='block';$('outT').select()}}
+$('cpW').onclick=()=>S&&copy(wpp());$('cpX').onclick=()=>S&&copy(tsv());
+let tt;function toast(m){const el=$('toast');el.textContent=m;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
+if(sb)sb.auth.getSession().then(({data})=>{const u=data&&data.session&&data.session.user;if(u){me={nome:nomeDe(u.email)};start()}});
+}
+</script>
+</body>
+</html>
